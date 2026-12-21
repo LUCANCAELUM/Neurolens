@@ -1,0 +1,6 @@
+{
+  "name": "NeuroLens - Neural EEG Decoding & BCI Laboratory",
+  "description": "Interactive end-to-end EEG decoding, Riemannian geometry, CSP & Deep Foundation Models, live streaming BCI simulation, and neuroimaging analytics.",
+  "requestFrame": "ALLOW_SAME_ORIGIN",
+  "permissions": []
+}
