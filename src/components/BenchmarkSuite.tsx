@@ -3,6 +3,9 @@ import { BenchmarkMetrics, ModelType, MODEL_REGISTRY, EEGTrial } from '../types/
 import { REFERENCE_BENCHMARKS, evaluatePipeline } from '../services/benchmark';
 import { generateSyntheticDataset } from '../services/synthetic';
 import { LosoTransferMatrix } from './LosoTransferMatrix';
+import { ConfusionAndReliability } from './ConfusionAndReliability';
+import { generateBenchmarkHTMLReport } from '../services/htmlReport';
+import { triggerDownload } from '../services/edfExport';
 import {
   Trophy,
   Play,
@@ -14,7 +17,10 @@ import {
   Table,
   SlidersHorizontal,
   Flame,
-  GitMerge
+  GitMerge,
+  Grid,
+  FileCode,
+  FileText
 } from 'lucide-react';
 
 interface BenchmarkSuiteProps {
@@ -27,7 +33,7 @@ export const BenchmarkSuite: React.FC<BenchmarkSuiteProps> = ({
   sfreq = 250
 }) => {
   const [selectedScheme, setSelectedScheme] = useState<'within_holdout' | 'cross_session' | 'loso'>('within_holdout');
-  const [activeView, setActiveView] = useState<'models' | 'transfer_matrix'>('models');
+  const [activeView, setActiveView] = useState<'models' | 'transfer_matrix' | 'diagnostics'>('models');
   const [metricsList, setMetricsList] = useState<BenchmarkMetrics[]>(REFERENCE_BENCHMARKS);
   const [isRunningLive, setIsRunningLive] = useState<boolean>(false);
   const [progressMsg, setProgressMsg] = useState<string>('');
@@ -85,15 +91,16 @@ export const BenchmarkSuite: React.FC<BenchmarkSuiteProps> = ({
     setProgressMsg('');
   };
 
+  const handleExportHTML = () => {
+    const htmlStr = generateBenchmarkHTMLReport(metricsList);
+    const blob = new Blob([htmlStr], { type: 'text/html' });
+    triggerDownload(blob, `neurolens_benchmark_report_${new Date().toISOString().split('T')[0]}.html`);
+  };
+
   const handleExportReport = () => {
     const reportJson = JSON.stringify(metricsList, null, 2);
     const blob = new Blob([reportJson], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `neurolens_benchmark_${selectedScheme}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    triggerDownload(blob, `neurolens_benchmark_${selectedScheme}.json`);
   };
 
   return (
@@ -131,6 +138,15 @@ export const BenchmarkSuite: React.FC<BenchmarkSuiteProps> = ({
               <GitMerge className="w-3.5 h-3.5" />
               <span>LOSO Transfer Matrix</span>
             </button>
+            <button
+              onClick={() => setActiveView('diagnostics')}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded transition ${
+                activeView === 'diagnostics' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Grid className="w-3.5 h-3.5" />
+              <span>Confusion & Reliability</span>
+            </button>
           </div>
 
           <button
@@ -139,7 +155,15 @@ export const BenchmarkSuite: React.FC<BenchmarkSuiteProps> = ({
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-mono text-xs font-bold transition shadow disabled:opacity-50"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
-            {isRunningLive ? 'Running Benchmark...' : 'Run Live Benchmark'}
+            {isRunningLive ? 'Running...' : 'Run Live'}
+          </button>
+
+          <button
+            onClick={handleExportHTML}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-mono text-xs font-bold transition shadow"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            Export HTML Report
           </button>
 
           <button
@@ -147,13 +171,15 @@ export const BenchmarkSuite: React.FC<BenchmarkSuiteProps> = ({
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-xs border border-slate-700 transition"
           >
             <Download className="w-3.5 h-3.5" />
-            Export JSON
+            JSON
           </button>
         </div>
       </div>
 
       {activeView === 'transfer_matrix' ? (
         <LosoTransferMatrix trials={trials} sfreq={sfreq} />
+      ) : activeView === 'diagnostics' ? (
+        <ConfusionAndReliability trials={trials} sfreq={sfreq} />
       ) : (
         <>
           {isRunningLive && (
